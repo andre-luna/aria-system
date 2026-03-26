@@ -1,0 +1,152 @@
+version: "3.9"
+
+# ARIA — Docker Compose V1
+# Starts: PostgreSQL, Backend (FastAPI), Frontend (React/Nginx), Simulator
+#
+# Usage:
+#   docker-compose up -d              # Start all services
+#   docker-compose logs -f backend    # Follow backend logs
+#   docker-compose down -v            # Stop and remove volumes
+
+name: aria
+
+networks:
+  aria-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+    driver: local
+  model-artifacts:
+    driver: local
+
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: aria-postgres
+    restart: unless-stopped
+    networks: [aria-net]
+    environment:
+      POSTGRES_DB: aria_db
+      POSTGRES_USER: aria
+      POSTGRES_PASSWORD: aria_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aria -d aria_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Backend (FastAPI) ───────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+    container_name: aria-backend
+    restart: unless-stopped
+    networks: [aria-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://aria:aria_password@postgres:5432/aria_db
+      ENVIRONMENT: development
+      DEBUG: "false"
+      LOG_LEVEL: INFO
+      MODEL_PATH: /app/ml/models/isolation_forest_v1.pkl
+      SCALER_PATH: /app/ml/models/scaler_v1.pkl
+      FEATURE_CONFIG_PATH: /app/ml/models/feature_config.json
+      ANOMALY_THRESHOLD: "0.5"
+      HIGH_CONFIDENCE_THRESHOLD: "0.75"
+      CORS_ORIGINS: '["http://localhost:3000", "http://localhost:5173", "http://frontend"]'
+    volumes:
+      - model-artifacts:/app/ml/models
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ── Frontend (React + Nginx) ────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    container_name: aria-frontend
+    restart: unless-stopped
+    networks: [aria-net]
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── Model Trainer (one-shot) ────────────────────────────────────────────────
+  # Runs once to train the model and populate model-artifacts volume.
+  # Re-run with: docker-compose run --rm model-trainer
+  model-trainer:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+    container_name: aria-model-trainer
+    networks: [aria-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://aria:aria_password@postgres:5432/aria_db
+    volumes:
+      - model-artifacts:/app/ml/models
+      - ./data:/app/data
+      - ./ml:/app/ml
+    command: >
+      sh -c "pip install pandas scikit-learn numpy --quiet &&
+             python ml/training/train_anomaly_detector.py
+               --data-path data/processed/training_data.csv
+               --model-output ml/models/isolation_forest_v1.pkl
+               --scaler-output ml/models/scaler_v1.pkl
+               --metrics-output ml/evaluation/metrics_v1.json"
+    profiles: ["training"]  # Only runs when explicitly called
+
+  # ── Simulator (optional streaming) ─────────────────────────────────────────
+  # Streams synthetic sensor data to the backend API.
+  # Start with: docker-compose --profile simulator up simulator
+  simulator:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+    container_name: aria-simulator
+    restart: unless-stopped
+    networks: [aria-net]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      API_URL: http://backend:8000
+    volumes:
+      - ./data:/app/data
+    command: >
+      sh -c "pip install requests numpy pandas --quiet &&
+             python data/simulator/chiller_simulator.py
+               --mode stream
+               --api-url http://backend:8000
+               --interval 5
+               --fault-probability 0.02"
+    profiles: ["simulator"]

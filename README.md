@@ -31,9 +31,9 @@ This is not a Jupyter Notebook experiment. ARIA is built with a **production-fir
 
 ---
 
-## 🏗️ Architecture (V1)
+## 🏗️ Architecture (V2)
 
-ARIA is designed as a modular, microservices-based architecture.
+ARIA V2 é uma plataforma multidisciplinar com 6 camadas integradas:
 
 ```mermaid
 graph TD
@@ -41,32 +41,40 @@ graph TD
         S[NH3 Chiller Sensors] -->|High-frequency Telemetry| Sim[Data Simulator]
     end
 
-    subgraph "ARIA Platform (Docker Compose)"
+    subgraph "ARIA Platform V2 (Docker Compose)"
         Sim -->|POST /api/v1/ingest| API[FastAPI Backend]
-        
-        API <-->|Read/Write| DB[(PostgreSQL)]
+
+        API <-->|Read/Write| DB[(TimescaleDB)]
         API <-->|Load Model| ML[ML Inference Service]
-        
-        UI[React Dashboard] <-->|REST / Polling| API
-    end
-    
-    subgraph "Offline Training"
-        DB -->|Extract| Train[Training Pipeline]
-        Train -->|Export .pkl| ML
+        API -->|Metrics| PROM[Prometheus]
+        PROM --> GRAF[Grafana]
+
+        UI[React Dashboard V2] <-->|REST / Polling| API
+
+        DB -->|Extract| AF[Airflow DAGs]
+        AF -->|Drift Check| DRIFT[Drift Detection]
+        DRIFT -->|Retrain Trigger| TRAIN[Training Pipeline]
+        TRAIN -->|Log Experiment| MLFLOW[MLflow Registry]
+        MLFLOW -->|Promote Model| API
     end
 ```
 
 ### Tech Stack
 
-- **Data Engineering:** Python, Pandas, SQLAlchemy, PostgreSQL (Designed for TimescaleDB migration)
-- **Machine Learning:** Scikit-Learn (Isolation Forest), NumPy, custom feature engineering
-- **Backend / Serving:** FastAPI, Pydantic (strict thermodynamic validation), Uvicorn
-- **Frontend:** React 18, Vite, TailwindCSS, Recharts, TypeScript
-- **DevOps / MLOps:** Docker Multi-stage builds, GitHub Actions (CI), Pytest
+| Categoria | Tecnologias |
+|-----------|-------------|
+| **Data & Storage** | TimescaleDB, Pandas, SQLAlchemy |
+| **Machine Learning** | Scikit-Learn (Isolation Forest), Prophet (Forecasting) |
+| **MLOps & Orchestration** | MLflow, Apache Airflow |
+| **Drift Detection** | SciPy (KS Test), PSI |
+| **Backend / Serving** | FastAPI, Pydantic, Uvicorn |
+| **Frontend** | React 18, Vite, TailwindCSS, Recharts, TypeScript |
+| **Observability** | Prometheus, Grafana |
+| **DevOps** | Docker, Docker Compose, GitHub Actions |
 
 ---
 
-## ✨ Key Features
+## ✨ Key Features (V2)
 
 ### 1. Physics-Informed Data Validation
 Before any data hits the database or the ML model, it passes through strict Pydantic validators that enforce thermodynamic consistency (e.g., *Discharge pressure must always be higher than suction pressure*).
@@ -77,11 +85,17 @@ The backend implements a Singleton inference service that keeps the trained Isol
 ### 3. Heuristic Fault Classification
 When an anomaly is detected, ARIA doesn't just alert; it classifies the likely root cause (e.g., *Condenser Fouling*, *Refrigerant Leak*, *Bearing Wear*) based on multi-variate sensor patterns.
 
-### 4. Enterprise-Grade API
-Fully documented OpenAPI (Swagger) endpoints, structured JSON logging, connection pooling, and comprehensive error handling.
+### 4. Forecasting & Time-To-Failure (TTF)
+Prophet models predict the future trajectory of each sensor and estimate when a critical threshold will be breached, giving operators actionable lead time before a failure occurs.
 
-### 5. Operational Dashboard
-A dark-mode, high-performance React dashboard that visualizes time-series data, highlights anomalous points, and provides a top-level view of plant health.
+### 5. Automated MLOps with Airflow + MLflow
+Two production DAGs run continuously: a data quality pipeline (every 30 min) and a retraining pipeline (daily). If data drift is detected (KS Test score > 25%), retraining is triggered automatically. New models are only promoted to production if they outperform the current baseline by > 1% F1.
+
+### 6. Full Observability Stack
+Prometheus scrapes API metrics (request latency, inference count, anomaly rate). Grafana provides pre-provisioned dashboards for both operational and infrastructure monitoring.
+
+### 7. Dashboard V2 with 4 Tabs
+A dark-mode React dashboard with dedicated views for: **Visão Geral** (real-time anomaly scores), **Previsão** (forecast charts with confidence bands and TTF), **Drift** (per-feature drift breakdown), and **MLOps** (model registry status and retraining schedule).
 
 ---
 
@@ -101,20 +115,23 @@ Get ARIA running locally in under 3 minutes using Docker Compose.
    cd aria-system
    ```
 
-2. **Start the infrastructure**
+2. **Start the full V2 infrastructure** *(requires 8GB+ RAM)*
    ```bash
    docker-compose up -d
    ```
 
-3. **Generate data & train the model**
+3. **Generate data & train the models**
    ```bash
    # Generate 30 days of historical data
    docker-compose run --rm simulator python data/simulator/chiller_simulator.py --mode batch --days 30 --output data/processed/training_data.csv
-   
-   # Train the anomaly detection model
-   docker-compose --profile training up model-trainer
-   
-   # Restart backend to load the new model
+
+   # Train anomaly detection model (logs to MLflow)
+   docker-compose run --rm backend python ml/training/train_with_mlflow.py --data-path data/processed/training_data.csv
+
+   # Train forecasting model (Prophet)
+   docker-compose run --rm backend python ml/training/train_forecaster.py --data-path data/processed/training_data.csv
+
+   # Restart backend to load new models
    docker-compose restart backend
    ```
 
@@ -124,8 +141,14 @@ Get ARIA running locally in under 3 minutes using Docker Compose.
    ```
 
 5. **Access the interfaces**
-   - Dashboard: [http://localhost:3000](http://localhost:3000)
-   - API Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+   | Service | URL | Credentials |
+   |---------|-----|-------------|
+   | Dashboard React | http://localhost:3000 | — |
+   | API Docs (Swagger) | http://localhost:8000/docs | — |
+   | MLflow UI | http://localhost:5000 | — |
+   | Airflow UI | http://localhost:8080 | admin / admin |
+   | Grafana | http://localhost:3001 | admin / admin |
+   | Prometheus | http://localhost:9090 | — |
 
 For detailed setup instructions, see the [Setup Guide](docs/guides/setup.md).
 
@@ -139,6 +162,8 @@ ARIA's design decisions are documented using Architecture Decision Records (ADRs
 - [ADR-002: Anomaly Detection Model](docs/adr/adr-002-anomaly-detection-model.md)
 - [ADR-003: Storage Strategy](docs/adr/adr-003-storage-strategy.md)
 - [ADR-004: API Framework](docs/adr/adr-004-api-framework.md)
+- [ADR-005: V2 Architecture Overview](docs/adr/adr-005-v2-architecture.md)
+- [ADR-006: MLOps & Observability Stack](docs/adr/adr-006-v2-mlops-observability.md)
 
 ---
 
@@ -146,9 +171,9 @@ ARIA's design decisions are documented using Architecture Decision Records (ADRs
 
 ARIA is being developed in three strategic phases:
 
-- [x] **V1 (Current):** Foundation, real-time ingestion, Isolation Forest anomaly detection, FastAPI serving, React dashboard.
-- [ ] **V2:** Forecasting (LSTM/Prophet), MLflow integration, TimescaleDB migration, Drift monitoring.
-- [ ] **V3:** RAG/LLM integration for operational Q&A, Kubernetes deployment, Kafka streaming.
+- [x] **V1:** Foundation, real-time ingestion, Isolation Forest anomaly detection, FastAPI serving, React dashboard.
+- [x] **V2 (Current):** TimescaleDB, Prophet Forecasting + TTF, MLflow Model Registry, Apache Airflow DAGs, Drift Detection, Prometheus + Grafana, Dashboard V2.
+- [ ] **V3:** RAG/LLM integration for operational Q&A, Kubernetes (Helm), Kafka streaming, advanced LSTM models.
 
 ---
 

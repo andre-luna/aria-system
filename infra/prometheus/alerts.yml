@@ -1,0 +1,144 @@
+groups:
+  - name: aria_operational_alerts
+    interval: 30s
+    rules:
+
+      # ── ML Model Alerts ─────────────────────────────────────────────────────
+
+      - alert: ARIAModelNotLoaded
+        expr: aria_ml_model_loaded{model_name="isolation_forest"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: mlops
+        annotations:
+          summary: "ARIA anomaly detection model is not loaded"
+          description: "The Isolation Forest model has not been loaded for {{ $labels.instance }}. Anomaly detection is disabled."
+
+      - alert: ARIAHighAnomalyRate
+        expr: |
+          (
+            rate(aria_ml_anomalies_detected_total[5m]) /
+            rate(aria_ml_predictions_total[5m])
+          ) > 0.30
+        for: 5m
+        labels:
+          severity: warning
+          team: operations
+        annotations:
+          summary: "High anomaly rate detected for chiller {{ $labels.chiller_id }}"
+          description: "Anomaly rate is {{ $value | humanizePercentage }} over the last 5 minutes. Possible equipment issue."
+
+      - alert: ARIACriticalAnomalyRate
+        expr: |
+          (
+            rate(aria_ml_anomalies_detected_total{alert_level="critical"}[5m]) /
+            rate(aria_ml_predictions_total[5m])
+          ) > 0.10
+        for: 2m
+        labels:
+          severity: critical
+          team: operations
+        annotations:
+          summary: "Critical anomaly rate for chiller {{ $labels.chiller_id }}"
+          description: "Critical anomaly rate is {{ $value | humanizePercentage }}. Immediate inspection required."
+
+      # ── Inference Performance Alerts ────────────────────────────────────────
+
+      - alert: ARIAHighInferenceLatency
+        expr: |
+          histogram_quantile(0.95,
+            rate(aria_ml_inference_duration_seconds_bucket[5m])
+          ) > 0.100
+        for: 5m
+        labels:
+          severity: warning
+          team: mlops
+        annotations:
+          summary: "High ML inference latency (p95 > 100ms)"
+          description: "p95 inference latency is {{ $value | humanizeDuration }}. Model may need optimization."
+
+      # ── API Performance Alerts ───────────────────────────────────────────────
+
+      - alert: ARIAHighAPILatency
+        expr: |
+          histogram_quantile(0.95,
+            rate(aria_http_request_duration_seconds_bucket{endpoint="/api/v1/predict"}[5m])
+          ) > 0.500
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "High API latency on /predict endpoint (p95 > 500ms)"
+          description: "p95 API latency is {{ $value | humanizeDuration }}."
+
+      - alert: ARIAAPIErrorRate
+        expr: |
+          (
+            rate(aria_http_requests_total{status_code=~"5.."}[5m]) /
+            rate(aria_http_requests_total[5m])
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "High API error rate (> 5%)"
+          description: "API error rate is {{ $value | humanizePercentage }}."
+
+      # ── Data Drift Alerts ────────────────────────────────────────────────────
+
+      - alert: ARIADataDriftDetected
+        expr: aria_drift_detected > 0
+        for: 10m
+        labels:
+          severity: warning
+          team: mlops
+        annotations:
+          summary: "Data drift detected for chiller {{ $labels.chiller_id }}"
+          description: "Drift score is {{ $value }}. Model retraining may be required."
+
+      - alert: ARIAHighDriftScore
+        expr: aria_drift_score > 0.50
+        for: 5m
+        labels:
+          severity: critical
+          team: mlops
+        annotations:
+          summary: "Critical data drift for chiller {{ $labels.chiller_id }}"
+          description: "Drift score {{ $value }} exceeds 50% threshold. Immediate model retraining required."
+
+      # ── TTF Alerts ───────────────────────────────────────────────────────────
+
+      - alert: ARIALowTTFWarning
+        expr: aria_forecast_ttf_hours > 0 and aria_forecast_ttf_hours < 12
+        for: 5m
+        labels:
+          severity: warning
+          team: operations
+        annotations:
+          summary: "Low Time-to-Failure for {{ $labels.chiller_id }}/{{ $labels.sensor_name }}"
+          description: "Estimated TTF is {{ $value | humanizeDuration }}. Schedule maintenance."
+
+      - alert: ARIACriticalTTF
+        expr: aria_forecast_ttf_hours > 0 and aria_forecast_ttf_hours < 4
+        for: 2m
+        labels:
+          severity: critical
+          team: operations
+        annotations:
+          summary: "CRITICAL: Imminent failure predicted for {{ $labels.chiller_id }}"
+          description: "Estimated TTF is {{ $value | humanizeDuration }} for sensor {{ $labels.sensor_name }}. Immediate action required."
+
+      # ── System Health Alerts ─────────────────────────────────────────────────
+
+      - alert: ARIANoDataIngested
+        expr: rate(aria_sensor_readings_ingested_total[10m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+          team: operations
+        annotations:
+          summary: "No sensor data being ingested"
+          description: "No sensor readings have been ingested in the last 10 minutes. Check simulator or sensor connectivity."

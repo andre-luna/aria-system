@@ -7,9 +7,10 @@
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg?logo=react)](https://reactjs.org/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg?logo=docker)](https://www.docker.com/)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5.svg?logo=kubernetes)](https://kubernetes.io/)
+[![Kafka](https://img.shields.io/badge/Apache_Kafka-231F20.svg?logo=apachekafka)](https://kafka.apache.org/)
 
-*An enterprise-grade, end-to-end AI platform for real-time anomaly detection in industrial NH₃ refrigeration systems.*
+*An enterprise-grade, end-to-end AI platform for real-time anomaly detection, forecasting, and operational Q&A in industrial NH₃ refrigeration systems.*
 
 [Architecture](#architecture) • [Key Features](#key-features) • [Quick Start](#quick-start) • [Documentation](#documentation)
 
@@ -25,87 +26,100 @@ Despite generating gigabytes of sensor data (pressure, temperature, current), **
 
 ## 💡 The Solution: ARIA
 
-**ARIA** is a production-ready platform that bridges the gap between raw industrial telemetry and actionable intelligence. It ingests high-frequency sensor data, applies Machine Learning (Isolation Forests) for real-time anomaly detection, and provides a unified operational dashboard.
+**ARIA** is a production-ready platform that bridges the gap between raw industrial telemetry and actionable intelligence. It ingests high-frequency sensor data, applies Machine Learning for real-time anomaly detection and forecasting, and provides a unified operational dashboard with an AI Copilot.
 
-This is not a Jupyter Notebook experiment. ARIA is built with a **production-first mindset**, featuring strict data validation, robust API design, containerized deployment, and CI/CD pipelines.
+This is not a Jupyter Notebook experiment. ARIA is built with a **production-first mindset**, featuring strict data validation, robust API design, containerized deployment, event streaming, and CI/CD pipelines.
 
 ---
 
-## 🏗️ Architecture (V2)
+## 🏗️ Architecture (V3)
 
-ARIA V2 é uma plataforma multidisciplinar com 6 camadas integradas:
+ARIA V3 is a comprehensive, cloud-native platform integrating Data Engineering, ML, MLOps, and GenAI:
 
 ```mermaid
 graph TD
     subgraph "Edge / Plant"
-        S[NH3 Chiller Sensors] -->|High-frequency Telemetry| Sim[Data Simulator]
+    S[NH3 Chiller Sensors] -->|High-frequency Telemetry| Sim[Data Simulator]
     end
 
-    subgraph "ARIA Platform V2 (Docker Compose)"
-        Sim -->|POST /api/v1/ingest| API[FastAPI Backend]
+    subgraph "Event Streaming"
+    Sim -->|Produce| KAFKA[Apache Kafka]
+    end
 
-        API <-->|Read/Write| DB[(TimescaleDB)]
-        API <-->|Load Model| ML[ML Inference Service]
-        API -->|Metrics| PROM[Prometheus]
-        PROM --> GRAF[Grafana]
+    subgraph "ARIA Platform V3 (Kubernetes / Helm)"
+    KAFKA -->|Consume| API[FastAPI Backend]
 
-        UI[React Dashboard V2] <-->|REST / Polling| API
+    API <-->|Read/Write| DB[(TimescaleDB)]
+    API <-->|Vector Search| VDB[(pgvector)]
+    API <-->|Load Models| ML[ML Inference Service]
+    API -->|Metrics| PROM[Prometheus]
+    PROM --> GRAF[Grafana]
 
-        DB -->|Extract| AF[Airflow DAGs]
-        AF -->|Drift Check| DRIFT[Drift Detection]
-        DRIFT -->|Retrain Trigger| TRAIN[Training Pipeline]
-        TRAIN -->|Log Experiment| MLFLOW[MLflow Registry]
-        MLFLOW -->|Promote Model| API
+    UI[React Dashboard V3] <-->|REST / WebSockets| API
+
+    DB -->|Extract| AF[Airflow DAGs]
+    AF -->|Drift Check| DRIFT[Drift Detection]
+    DRIFT -->|Retrain Trigger| TRAIN[Training Pipeline]
+    TRAIN -->|Log Experiment| MLFLOW[MLflow Registry]
+    MLFLOW -->|Promote Model| API
+    
+    API <-->|RAG Q&A| LLM[LLM Service]
     end
 ```
 
 ### Tech Stack
 
-| Categoria | Tecnologias |
+| Category | Technologies |
 |-----------|-------------|
-| **Data & Storage** | TimescaleDB, Pandas, SQLAlchemy |
-| **Machine Learning** | Scikit-Learn (Isolation Forest), Prophet (Forecasting) |
+| **Data & Storage** | TimescaleDB, pgvector, Pandas, SQLAlchemy |
+| **Event Streaming** | Apache Kafka, Zookeeper |
+| **Machine Learning** | PyTorch (BiLSTM), Scikit-Learn (Isolation Forest), Prophet |
+| **GenAI / RAG** | LangChain, OpenAI/Anthropic, pgvector |
 | **MLOps & Orchestration** | MLflow, Apache Airflow |
 | **Drift Detection** | SciPy (KS Test), PSI |
 | **Backend / Serving** | FastAPI, Pydantic, Uvicorn |
 | **Frontend** | React 18, Vite, TailwindCSS, Recharts, TypeScript |
 | **Observability** | Prometheus, Grafana |
-| **DevOps** | Docker, Docker Compose, GitHub Actions |
+| **DevOps & Cloud** | Kubernetes, Helm, Docker, GitHub Actions |
 
 ---
 
-## ✨ Key Features (V2)
+## ✨ Key Features (V3)
 
-### 1. Physics-Informed Data Validation
+### 1. Real-Time Event Streaming (Kafka)
+Sensor data is ingested via Apache Kafka, decoupling the data producers (chillers) from the consumers (backend services) and enabling highly scalable, real-time processing.
+
+### 2. AI Copilot with RAG
+An integrated chat interface allows operators to ask natural language questions about chiller operations, faults, and safety procedures. Answers are grounded in technical documentation (NR-36, IIAR 2) using Retrieval-Augmented Generation (RAG) with `pgvector`.
+
+### 3. Advanced Forecasting (BiLSTM + Attention)
+Beyond Prophet, V3 introduces a PyTorch-based Bidirectional LSTM model with Attention mechanisms for multivariate time-series forecasting, predicting complex interactions between pressures and temperatures.
+
+### 4. Physics-Informed Data Validation
 Before any data hits the database or the ML model, it passes through strict Pydantic validators that enforce thermodynamic consistency (e.g., *Discharge pressure must always be higher than suction pressure*).
 
-### 2. Real-Time ML Inference (< 50ms)
-The backend implements a Singleton inference service that keeps the trained Isolation Forest model in memory. It engineers features on-the-fly (like compression ratio and temperature deltas) and scores anomalies in milliseconds.
+### 5. Real-Time ML Inference (< 50ms)
+The backend implements a Singleton inference service that keeps the trained models in memory. It engineers features on-the-fly and scores anomalies in milliseconds.
 
-### 3. Heuristic Fault Classification
-When an anomaly is detected, ARIA doesn't just alert; it classifies the likely root cause (e.g., *Condenser Fouling*, *Refrigerant Leak*, *Bearing Wear*) based on multi-variate sensor patterns.
+### 6. Automated MLOps with Airflow + MLflow
+Production DAGs run continuously for data quality and retraining. If data drift is detected (KS Test score > 25%), retraining is triggered automatically. New models are promoted only if they outperform the baseline.
 
-### 4. Forecasting & Time-To-Failure (TTF)
-Prophet models predict the future trajectory of each sensor and estimate when a critical threshold will be breached, giving operators actionable lead time before a failure occurs.
+### 7. Cloud-Native Deployment (Kubernetes)
+The entire stack is packaged as a Helm chart (`aria-system`), ready for deployment on any Kubernetes cluster (EKS, GKE, AKS) with auto-scaling (HPA) and zero-downtime rolling updates.
 
-### 5. Automated MLOps with Airflow + MLflow
-Two production DAGs run continuously: a data quality pipeline (every 30 min) and a retraining pipeline (daily). If data drift is detected (KS Test score > 25%), retraining is triggered automatically. New models are only promoted to production if they outperform the current baseline by > 1% F1.
-
-### 6. Full Observability Stack
-Prometheus scrapes API metrics (request latency, inference count, anomaly rate). Grafana provides pre-provisioned dashboards for both operational and infrastructure monitoring.
-
-### 7. Dashboard V2 with 4 Tabs
-A dark-mode React dashboard with dedicated views for: **Visão Geral** (real-time anomaly scores), **Previsão** (forecast charts with confidence bands and TTF), **Drift** (per-feature drift breakdown), and **MLOps** (model registry status and retraining schedule).
+### 8. Unified Dashboard V3
+A dark-mode React dashboard with 5 dedicated views: **Overview** (status grid), **Forecasting** (LSTM + Prophet charts), **Copilot** (RAG chat), **Live Stream** (Kafka events), and **MLOps** (drift & registry).
 
 ---
 
 ## 🚀 Quick Start
 
-Get ARIA running locally in under 3 minutes using Docker Compose.
+Get ARIA V3 running locally using Docker Compose.
 
 ### Prerequisites
 - Docker & Docker Compose
 - Git
+- OpenAI API Key (for RAG Copilot)
 
 ### Installation
 
@@ -115,32 +129,41 @@ Get ARIA running locally in under 3 minutes using Docker Compose.
    cd aria-system
    ```
 
-2. **Start the full V2 infrastructure** *(requires 8GB+ RAM)*
+2. **Configure Environment**
+   ```bash
+   cp .env.example .env
+   # Edit .env and add your OPENAI_API_KEY
+   ```
+
+3. **Start the full V3 infrastructure** *(requires 12GB+ RAM)*
    ```bash
    docker-compose up -d
    ```
 
-3. **Generate data & train the models**
+4. **Initialize Data & Models**
    ```bash
-   # Generate 30 days of historical data
+   # Generate historical data
    docker-compose run --rm simulator python data/simulator/chiller_simulator.py --mode batch --days 30 --output data/processed/training_data.csv
 
-   # Train anomaly detection model (logs to MLflow)
+   # Train anomaly detection model
    docker-compose run --rm backend python ml/training/train_with_mlflow.py --data-path data/processed/training_data.csv
 
-   # Train forecasting model (Prophet)
-   docker-compose run --rm backend python ml/training/train_forecaster.py --data-path data/processed/training_data.csv
+   # Train LSTM forecasting model
+   docker-compose run --rm backend python ml/training/train_lstm_forecaster.py --data-path data/processed/training_data.csv
+
+   # Ingest RAG knowledge base
+   docker-compose run --rm backend python rag/ingest/ingest_documents.py --docs-dir rag/knowledge_base/
 
    # Restart backend to load new models
    docker-compose restart backend
    ```
 
-4. **Start the real-time simulator**
+5. **Start the real-time Kafka simulator**
    ```bash
    docker-compose --profile simulator up simulator -d
    ```
 
-5. **Access the interfaces**
+6. **Access the interfaces**
    | Service | URL | Credentials |
    |---------|-----|-------------|
    | Dashboard React | http://localhost:3000 | — |
@@ -150,7 +173,7 @@ Get ARIA running locally in under 3 minutes using Docker Compose.
    | Grafana | http://localhost:3001 | admin / admin |
    | Prometheus | http://localhost:9090 | — |
 
-For detailed setup instructions, see the [Setup Guide](docs/guides/setup.md).
+For Kubernetes deployment instructions, see the [Helm Chart README](infra/helm/aria-system/README.md).
 
 ---
 
@@ -159,11 +182,10 @@ For detailed setup instructions, see the [Setup Guide](docs/guides/setup.md).
 ARIA's design decisions are documented using Architecture Decision Records (ADRs).
 
 - [ADR-001: V1 Architecture](docs/adr/adr-001-v1-architecture.md)
-- [ADR-002: Anomaly Detection Model](docs/adr/adr-002-anomaly-detection-model.md)
-- [ADR-003: Storage Strategy](docs/adr/adr-003-storage-strategy.md)
-- [ADR-004: API Framework](docs/adr/adr-004-api-framework.md)
 - [ADR-005: V2 Architecture Overview](docs/adr/adr-005-v2-architecture.md)
 - [ADR-006: MLOps & Observability Stack](docs/adr/adr-006-v2-mlops-observability.md)
+- [ADR-007: V3 Architecture (Kafka, RAG, LSTM)](docs/adr/adr-007-v3-architecture.md)
+- [ADR-008: Kubernetes & Helm Deployment Strategy](docs/adr/adr-008-kubernetes-helm-strategy.md)
 
 ---
 
@@ -172,8 +194,8 @@ ARIA's design decisions are documented using Architecture Decision Records (ADRs
 ARIA is being developed in three strategic phases:
 
 - [x] **V1:** Foundation, real-time ingestion, Isolation Forest anomaly detection, FastAPI serving, React dashboard.
-- [x] **V2 (Current):** TimescaleDB, Prophet Forecasting + TTF, MLflow Model Registry, Apache Airflow DAGs, Drift Detection, Prometheus + Grafana, Dashboard V2.
-- [ ] **V3:** RAG/LLM integration for operational Q&A, Kubernetes (Helm), Kafka streaming, advanced LSTM models.
+- [x] **V2:** TimescaleDB, Prophet Forecasting + TTF, MLflow Model Registry, Apache Airflow DAGs, Drift Detection, Prometheus + Grafana.
+- [x] **V3 (Current):** RAG/LLM integration for operational Q&A, Kubernetes (Helm), Kafka streaming, advanced LSTM models.
 
 ---
 

@@ -1,0 +1,40 @@
+apiVersion: v2
+name: aria-system
+description: |
+  ARIA — Autonomous Reliability & Intelligence Analytics
+  A production-grade, cloud-native platform for NH₃ industrial chiller
+  monitoring, anomaly detection, forecasting and operational Q&A.
+type: application
+version: 3.0.0
+appVersion: "3.0.0"
+keywords:
+  - industrial-iot
+  - anomaly-detection
+  - mlops
+  - timeseries
+  - rag
+  - kafka
+  - refrigeration
+home: https://github.com/andre-luna/aria-system
+sources:
+  - https://github.com/andre-luna/aria-system
+maintainers:
+  - name: André Leardine
+    email: andre@leardine.dev
+dependencies:
+  - name: postgresql
+    version: "15.5.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: kafka
+    version: "26.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: kafka.enabled
+  - name: prometheus
+    version: "25.x.x"
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: prometheus.enabled
+  - name: grafana
+    version: "7.x.x"
+    repository: https://grafana.github.io/helm-charts
+    condition: grafana.enabled

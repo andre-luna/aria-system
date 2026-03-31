@@ -1,10 +1,10 @@
 version: "3.9"
 
-# ARIA — Docker Compose V2
-# Starts: TimescaleDB, Backend (FastAPI), Frontend (React/Nginx), Simulator,
-#         MLflow, Prometheus, Grafana, Airflow (Init, Webserver, Scheduler)
+# ARIA — Docker Compose V3
+# Starts: TimescaleDB, VectorDB (pgvector), Kafka, Zookeeper, Backend (FastAPI),
+#         Frontend (React/Nginx), Simulator, MLflow, Prometheus, Grafana, Airflow
 
-name: aria-v2
+name: aria-v3
 
 networks:
   aria-net:
@@ -12,6 +12,12 @@ networks:
 
 volumes:
   timescaledb-data:
+    driver: local
+  vectordb-data:
+    driver: local
+  kafka-data:
+    driver: local
+  zookeeper-data:
     driver: local
   model-artifacts:
     driver: local
@@ -71,6 +77,60 @@ services:
       retries: 5
       start_period: 20s
 
+  vectordb:
+    image: ankane/pgvector:latest
+    container_name: aria-vectordb
+    restart: unless-stopped
+    networks: [aria-net]
+    environment:
+      POSTGRES_DB: aria_vector_db
+      POSTGRES_USER: aria
+      POSTGRES_PASSWORD: aria_password
+    volumes:
+      - vectordb-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aria -d aria_vector_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Event Streaming Layer ───────────────────────────────────────────────────
+  zookeeper:
+    image: bitnami/zookeeper:3.8
+    container_name: aria-zookeeper
+    restart: unless-stopped
+    networks: [aria-net]
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+    volumes:
+      - zookeeper-data:/bitnami/zookeeper
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: bitnami/kafka:3.4
+    container_name: aria-kafka
+    restart: unless-stopped
+    networks: [aria-net]
+    depends_on:
+      - zookeeper
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
+      - ALLOW_PLAINTEXT_LISTENER=yes
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,EXTERNAL://:29092
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+    volumes:
+      - kafka-data:/bitnami/kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+
   # ── MLOps Layer ─────────────────────────────────────────────────────────────
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.10.0
@@ -100,8 +160,14 @@ services:
     depends_on:
       timescaledb:
         condition: service_healthy
+      vectordb:
+        condition: service_healthy
+      kafka:
+        condition: service_started
     environment:
       DATABASE_URL: postgresql://aria:aria_password@timescaledb:5432/aria_db
+      VECTOR_DB_URL: postgresql://aria:aria_password@vectordb:5432/aria_vector_db
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       ENVIRONMENT: development
       DEBUG: "false"
       LOG_LEVEL: INFO
@@ -112,8 +178,10 @@ services:
       HIGH_CONFIDENCE_THRESHOLD: "0.75"
       CORS_ORIGINS: '["http://localhost:3000", "http://localhost:5173", "http://frontend"]'
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:
       - model-artifacts:/app/ml/models
+      - ./rag/knowledge_base:/app/rag/knowledge_base
     ports:
       - "8000:8000"
     healthcheck:
@@ -224,14 +292,16 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      kafka:
+        condition: service_started
     environment:
       API_URL: http://backend:8000
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     volumes:
       - ./data:/app/data
     command: >
-      sh -c "pip install requests numpy pandas --quiet &&
-             python data/simulator/chiller_simulator.py
-               --mode stream
+      sh -c "pip install requests numpy pandas kafka-python --quiet &&
+             python data/simulator/kafka_producer.py
                --api-url http://backend:8000
                --interval 5
                --fault-probability 0.02"

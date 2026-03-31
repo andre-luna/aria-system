@@ -1,0 +1,298 @@
+# ============================================================================
+# ARIA System — Helm Chart Values
+# Production-grade defaults for cloud deployment (AWS EKS / GKE / AKS)
+# ============================================================================
+
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: "standard"
+  environment: production
+
+# ── Backend ──────────────────────────────────────────────────────────────────
+backend:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ghcr.io/andre-luna/aria-backend
+    tag: "3.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  env:
+    LOG_LEVEL: "INFO"
+    LLM_PROVIDER: "openai"
+  envFromSecrets:
+    - name: aria-secrets
+      keys:
+        - OPENAI_API_KEY
+        - ANTHROPIC_API_KEY
+        - DATABASE_URL
+        - KAFKA_BOOTSTRAP_SERVERS
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8000
+    initialDelaySeconds: 30
+    periodSeconds: 15
+    failureThreshold: 3
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: 8000
+    initialDelaySeconds: 15
+    periodSeconds: 10
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# ── Frontend ─────────────────────────────────────────────────────────────────
+frontend:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ghcr.io/andre-luna/aria-frontend
+    tag: "3.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+# ── Ingress ───────────────────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+  hosts:
+    - host: aria.yourdomain.com
+      paths:
+        - path: /api
+          pathType: Prefix
+          service: backend
+        - path: /
+          pathType: Prefix
+          service: frontend
+  tls:
+    - secretName: aria-tls
+      hosts:
+        - aria.yourdomain.com
+
+# ── MLflow ────────────────────────────────────────────────────────────────────
+mlflow:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/mlflow/mlflow
+    tag: "2.10.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5000
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+  artifactStore:
+    # Use S3-compatible storage in production (MinIO or AWS S3)
+    type: s3
+    bucket: aria-mlflow-artifacts
+    endpoint: ""  # Leave empty for AWS S3
+
+# ── TimescaleDB (PostgreSQL + TimescaleDB extension) ──────────────────────────
+postgresql:
+  enabled: true
+  image:
+    repository: timescale/timescaledb
+    tag: "latest-pg15"
+  auth:
+    username: aria
+    password: ""  # Set via secret
+    database: aria_db
+    existingSecret: aria-db-secret
+  primary:
+    persistence:
+      enabled: true
+      size: 50Gi
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+    configuration: |
+      max_connections = 200
+      shared_buffers = 1GB
+      effective_cache_size = 3GB
+      work_mem = 16MB
+      maintenance_work_mem = 256MB
+      checkpoint_completion_target = 0.9
+      wal_buffers = 16MB
+      default_statistics_target = 100
+
+# ── Kafka ─────────────────────────────────────────────────────────────────────
+kafka:
+  enabled: true
+  replicaCount: 3
+  persistence:
+    enabled: true
+    size: 20Gi
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+  config:
+    logRetentionHours: 168  # 7 days
+    logRetentionBytes: 10737418240  # 10 GB
+    numPartitions: 3
+    defaultReplicationFactor: 3
+    minInsyncReplicas: 2
+
+# ── Prometheus ────────────────────────────────────────────────────────────────
+prometheus:
+  enabled: true
+  server:
+    retention: "30d"
+    persistentVolume:
+      enabled: true
+      size: 20Gi
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+  alertmanager:
+    enabled: true
+    persistentVolume:
+      enabled: true
+      size: 5Gi
+
+# ── Grafana ───────────────────────────────────────────────────────────────────
+grafana:
+  enabled: true
+  adminPassword: ""  # Set via secret
+  persistence:
+    enabled: true
+    size: 5Gi
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: aria
+          folder: ARIA
+          type: file
+          options:
+            path: /var/lib/grafana/dashboards/aria
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://aria-system-prometheus-server
+          isDefault: true
+
+# ── Airflow ───────────────────────────────────────────────────────────────────
+airflow:
+  enabled: true
+  image:
+    repository: ghcr.io/andre-luna/aria-airflow
+    tag: "3.0.0"
+  webserver:
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+  scheduler:
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+  persistence:
+    enabled: true
+    size: 10Gi
+
+# ── pgvector (Vector Store for RAG) ──────────────────────────────────────────
+pgvector:
+  # pgvector runs as an extension inside the main PostgreSQL instance
+  # No separate deployment needed — enabled via init SQL
+  enabled: true
+
+# ── Secrets (managed externally via AWS Secrets Manager / Vault) ─────────────
+secrets:
+  # In production, use External Secrets Operator or Vault Agent Injector
+  # These values are placeholders — never commit real secrets to git
+  create: false  # Set to true only for local/dev deployments
+  openaiApiKey: ""
+  anthropicApiKey: ""
+  databasePassword: ""
+  grafanaAdminPassword: ""
+
+# ── Network Policies ──────────────────────────────────────────────────────────
+networkPolicies:
+  enabled: true
+  # Backend can only be reached from frontend and ingress
+  # Database can only be reached from backend and airflow
+  # Kafka can only be reached from backend and simulator
+
+# ── Pod Security ─────────────────────────────────────────────────────────────
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL

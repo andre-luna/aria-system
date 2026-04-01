@@ -1,17 +1,18 @@
 <div align="center">
   
-# 🧊 ARIA
+# 🧊 ARIA Platform & Ops Copilot
 **Autonomous Reliability & Intelligence Analytics**
 
 [![CI Pipeline](https://github.com/andre-luna/aria-system/actions/workflows/ci.yml/badge.svg)](https://github.com/andre-luna/aria-system/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg?logo=react)](https://reactjs.org/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg?logo=docker)](https://www.docker.com/)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5.svg?logo=kubernetes)](https://kubernetes.io/)
+[![Kafka](https://img.shields.io/badge/Apache_Kafka-231F20.svg?logo=apachekafka)](https://kafka.apache.org/)
 
-*An enterprise-grade, end-to-end AI platform for real-time anomaly detection in industrial NH₃ refrigeration systems.*
+*An enterprise-grade, end-to-end AI platform for real-time anomaly detection, forecasting, and operational decision support in industrial NH₃ refrigeration systems.*
 
-[Architecture](#architecture) • [Key Features](#key-features) • [Quick Start](#quick-start) • [Documentation](#documentation)
+[Architecture](#architecture) • [The Evolution (V1-V4)](#the-evolution-v1--v4) • [Ops Copilot (V4)](#aria-ops-copilot-v4) • [Quick Start](#quick-start)
 
 </div>
 
@@ -25,130 +26,154 @@ Despite generating gigabytes of sensor data (pressure, temperature, current), **
 
 ## 💡 The Solution: ARIA
 
-**ARIA** is a production-ready platform that bridges the gap between raw industrial telemetry and actionable intelligence. It ingests high-frequency sensor data, applies Machine Learning (Isolation Forests) for real-time anomaly detection, and provides a unified operational dashboard.
+**ARIA** is a production-ready platform that bridges the gap between raw industrial telemetry and actionable intelligence. It ingests high-frequency sensor data, applies Machine Learning for real-time anomaly detection and forecasting, and provides a unified operational dashboard with an AI Copilot.
 
-This is not a Jupyter Notebook experiment. ARIA is built with a **production-first mindset**, featuring strict data validation, robust API design, containerized deployment, and CI/CD pipelines.
+This is not a Jupyter Notebook experiment. ARIA is built with a **production-first mindset**, featuring strict data validation, robust API design, containerized deployment, event streaming, and CI/CD pipelines.
 
 ---
 
-## 🏗️ Architecture (V1)
+## 🚀 The Evolution (V1 → V4)
 
-ARIA is designed as a modular, microservices-based architecture.
+ARIA was built iteratively, demonstrating a complete evolution from a foundational data pipeline to a cloud-native, multi-agent AI system.
+
+### V1: Foundation & Analytics
+- **Data Engineering:** Realistic NH₃ chiller simulator generating time-series data with injected faults (refrigerant leaks, condenser fouling, bearing wear).
+- **Machine Learning:** Automated training pipeline using Isolation Forest for anomaly detection.
+- **Serving:** FastAPI backend with strict Pydantic validation ensuring thermodynamic consistency.
+- **Frontend:** React + Tailwind dashboard for real-time monitoring.
+
+### V2: MLOps & Observability
+- **Storage:** Migration to **TimescaleDB** with hypertables and continuous aggregates.
+- **Forecasting:** Prophet-based time-series forecasting for Time-To-Failure (TTF) estimation.
+- **MLOps:** Full **MLflow** integration for experiment tracking and model registry.
+- **Orchestration:** **Apache Airflow** DAGs for data quality checks and automated retraining.
+- **Observability:** **Prometheus** instrumentation and **Grafana** dashboards.
+- **Drift Detection:** Automated data drift monitoring (KS Test + PSI).
+
+### V3: Generative AI & Cloud-Native
+- **Event Streaming:** **Apache Kafka** + Zookeeper for real-time event processing.
+- **RAG / LLM:** LangChain + **pgvector** + OpenAI/Anthropic for operational Q&A grounded in technical manuals.
+- **Advanced ML:** PyTorch Bidirectional LSTM with Attention for multivariate forecasting.
+- **Infrastructure:** Complete **Kubernetes Helm Charts** for all services.
+
+---
+
+## 🧠 ARIA Ops Copilot (V4)
+
+The crowning achievement of the platform. A multi-agent LLM orchestrator built on top of ARIA that acts as a senior engineering assistant. It transforms ARIA from a "monitoring tool" into an **active decision-support layer**.
+
+- **Context Aggregation:** Merges real-time signals, historical data, and RAG documents into a unified context.
+- **Risk Prioritization:** Calculates priority, urgency, and impact scores to rank events.
+- **Multi-Agent Orchestration:** Sequential LLM agents (Triage, Technical, Documentation, Executive, Workflow) generating grounded insights.
+- **Playbook Engine:** Recommends and tracks execution of standard operating procedures (SOPs).
+- **Human-in-the-Loop:** Feedback system to accept, reject, or modify AI recommendations, driving continuous improvement.
+- **Audit Trail:** Complete tracking of all system and human decisions for compliance and post-incident review.
+
+---
+
+## 🏗️ Architecture
 
 ```mermaid
 graph TD
-    subgraph "Edge / Plant"
-        S[NH3 Chiller Sensors] -->|High-frequency Telemetry| Sim[Data Simulator]
+    subgraph "Data Layer"
+        Sim[Chiller Simulator] -->|Kafka| Stream[Event Stream]
+        Stream -->|Ingest| TSDB[(TimescaleDB)]
+        Docs[Technical Manuals] -->|Embeddings| VDB[(pgvector)]
     end
 
-    subgraph "ARIA Platform (Docker Compose)"
-        Sim -->|POST /api/v1/ingest| API[FastAPI Backend]
-        
-        API <-->|Read/Write| DB[(PostgreSQL)]
-        API <-->|Load Model| ML[ML Inference Service]
-        
-        UI[React Dashboard] <-->|REST / Polling| API
+    subgraph "ML & MLOps Layer"
+        TSDB --> Airflow[Airflow Orchestrator]
+        Airflow --> Train[Model Training]
+        Train --> MLflow[MLflow Registry]
+        MLflow --> Serve[Inference Service]
     end
-    
-    subgraph "Offline Training"
-        DB -->|Extract| Train[Training Pipeline]
-        Train -->|Export .pkl| ML
+
+    subgraph "ARIA Ops Copilot (V4)"
+        Serve --> Context[Context Aggregator]
+        VDB --> Context
+        Context --> Risk[Risk Prioritization]
+        Risk --> LLM[Multi-Agent Orchestrator]
+        LLM --> Recs[Recommendation Engine]
+        Recs --> Playbook[Playbook Engine]
+    end
+
+    subgraph "Presentation Layer"
+        Recs --> UI[React Dashboard]
+        Playbook --> UI
+        UI --> Feedback[Human Feedback Loop]
+        Feedback --> Audit[(Audit Log)]
     end
 ```
 
-### Tech Stack
+---
 
-- **Data Engineering:** Python, Pandas, SQLAlchemy, PostgreSQL (Designed for TimescaleDB migration)
-- **Machine Learning:** Scikit-Learn (Isolation Forest), NumPy, custom feature engineering
-- **Backend / Serving:** FastAPI, Pydantic (strict thermodynamic validation), Uvicorn
-- **Frontend:** React 18, Vite, TailwindCSS, Recharts, TypeScript
-- **DevOps / MLOps:** Docker Multi-stage builds, GitHub Actions (CI), Pytest
+## 🛠️ Tech Stack
+
+- **Languages:** Python 3.11, TypeScript, SQL
+- **Data & Streaming:** PostgreSQL, TimescaleDB, pgvector, Apache Kafka, Zookeeper
+- **Machine Learning:** Scikit-Learn, PyTorch, Prophet
+- **MLOps & Orchestration:** MLflow, Apache Airflow, Evidently AI
+- **Generative AI:** LangChain, Anthropic Claude 3.5 Sonnet, OpenAI GPT-4o
+- **Backend:** FastAPI, SQLAlchemy, Pydantic
+- **Frontend:** React, Vite, TailwindCSS, Recharts
+- **DevOps & Observability:** Docker, Docker Compose, Kubernetes, Helm, Prometheus, Grafana
 
 ---
 
-## ✨ Key Features
+## 🚦 Quick Start (Local Development)
 
-### 1. Physics-Informed Data Validation
-Before any data hits the database or the ML model, it passes through strict Pydantic validators that enforce thermodynamic consistency (e.g., *Discharge pressure must always be higher than suction pressure*).
-
-### 2. Real-Time ML Inference (< 50ms)
-The backend implements a Singleton inference service that keeps the trained Isolation Forest model in memory. It engineers features on-the-fly (like compression ratio and temperature deltas) and scores anomalies in milliseconds.
-
-### 3. Heuristic Fault Classification
-When an anomaly is detected, ARIA doesn't just alert; it classifies the likely root cause (e.g., *Condenser Fouling*, *Refrigerant Leak*, *Bearing Wear*) based on multi-variate sensor patterns.
-
-### 4. Enterprise-Grade API
-Fully documented OpenAPI (Swagger) endpoints, structured JSON logging, connection pooling, and comprehensive error handling.
-
-### 5. Operational Dashboard
-A dark-mode, high-performance React dashboard that visualizes time-series data, highlights anomalous points, and provides a top-level view of plant health.
-
----
-
-## 🚀 Quick Start
-
-Get ARIA running locally in under 3 minutes using Docker Compose.
+Get ARIA running locally using Docker Compose.
 
 ### Prerequisites
-- Docker & Docker Compose
+- Docker and Docker Compose
 - Git
+- (Optional) OpenAI or Anthropic API Key for V3/V4 features
 
-### Installation
+### Setup
 
-1. **Clone the repository**
+1. **Clone the repository:**
    ```bash
    git clone https://github.com/andre-luna/aria-system.git
    cd aria-system
    ```
 
-2. **Start the infrastructure**
+2. **Configure environment:**
+   ```bash
+   cp .env.example .env
+   # Edit .env to add your OPENAI_API_KEY or ANTHROPIC_API_KEY
+   ```
+
+3. **Start the platform:**
    ```bash
    docker-compose up -d
    ```
 
-3. **Generate data & train the model**
+4. **Access the services:**
+   - **ARIA Ops Copilot Dashboard:** http://localhost:3000/copilot
+   - **ARIA Core Dashboard:** http://localhost:3000
+   - **FastAPI Docs:** http://localhost:8000/docs
+   - **MLflow UI:** http://localhost:5000
+   - **Airflow UI:** http://localhost:8080 (admin/admin)
+   - **Grafana:** http://localhost:3001 (admin/admin)
+   - **Prometheus:** http://localhost:9090
+
+5. **Generate Data (Optional):**
+   To start the simulator and generate real-time Kafka events:
    ```bash
-   # Generate 30 days of historical data
-   docker-compose run --rm simulator python data/simulator/chiller_simulator.py --mode batch --days 30 --output data/processed/training_data.csv
-   
-   # Train the anomaly detection model
-   docker-compose --profile training up model-trainer
-   
-   # Restart backend to load the new model
-   docker-compose restart backend
+   docker-compose --profile simulator up -d
    ```
-
-4. **Start the real-time simulator**
-   ```bash
-   docker-compose --profile simulator up simulator -d
-   ```
-
-5. **Access the interfaces**
-   - Dashboard: [http://localhost:3000](http://localhost:3000)
-   - API Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
-
-For detailed setup instructions, see the [Setup Guide](docs/guides/setup.md).
 
 ---
 
-## 📚 Documentation
+## 📖 Documentation
 
-ARIA's design decisions are documented using Architecture Decision Records (ADRs).
-
+Detailed Architecture Decision Records (ADRs) are available in the `docs/adr/` directory:
 - [ADR-001: V1 Architecture](docs/adr/adr-001-v1-architecture.md)
-- [ADR-002: Anomaly Detection Model](docs/adr/adr-002-anomaly-detection-model.md)
-- [ADR-003: Storage Strategy](docs/adr/adr-003-storage-strategy.md)
-- [ADR-004: API Framework](docs/adr/adr-004-api-framework.md)
-
----
-
-## 🗺️ Roadmap
-
-ARIA is being developed in three strategic phases:
-
-- [x] **V1 (Current):** Foundation, real-time ingestion, Isolation Forest anomaly detection, FastAPI serving, React dashboard.
-- [ ] **V2:** Forecasting (LSTM/Prophet), MLflow integration, TimescaleDB migration, Drift monitoring.
-- [ ] **V3:** RAG/LLM integration for operational Q&A, Kubernetes deployment, Kafka streaming.
+- [ADR-005: V2 Architecture (TimescaleDB & MLOps)](docs/adr/adr-005-v2-architecture.md)
+- [ADR-006: MLOps & Observability Stack](docs/adr/adr-006-v2-mlops-observability.md)
+- [ADR-007: V3 Architecture (Kafka, RAG, Kubernetes)](docs/adr/adr-007-v3-architecture.md)
+- [ADR-008: Kubernetes & Helm Deployment Strategy](docs/adr/adr-008-kubernetes-helm-strategy.md)
+- [ADR-009: V4 ARIA Ops Copilot](docs/adr/adr-009-v4-ops-copilot.md)
 
 ---
 

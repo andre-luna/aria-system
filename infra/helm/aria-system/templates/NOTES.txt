@@ -1,0 +1,75 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║          ARIA — Autonomous Reliability & Intelligence Analytics              ║
+║                        Successfully Deployed! 🚀                            ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+Release:     {{ .Release.Name }}
+Namespace:   {{ .Release.Namespace }}
+Version:     {{ .Chart.AppVersion }}
+Environment: {{ .Values.global.environment }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  SERVICE ENDPOINTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+{{- if .Values.ingress.enabled }}
+  Dashboard:   https://{{ (first .Values.ingress.hosts).host }}
+  API Docs:    https://{{ (first .Values.ingress.hosts).host }}/api/docs
+  MLflow UI:   https://{{ (first .Values.ingress.hosts).host }}/mlflow
+  Grafana:     https://{{ (first .Values.ingress.hosts).host }}/grafana
+{{- else }}
+  To access services locally, run:
+
+  # Dashboard (Frontend)
+  kubectl port-forward svc/{{ include "aria-system.frontendServiceName" . }} 3000:80 -n {{ .Release.Namespace }}
+
+  # API (Backend)
+  kubectl port-forward svc/{{ include "aria-system.backendServiceName" . }} 8000:8000 -n {{ .Release.Namespace }}
+
+  # MLflow
+  kubectl port-forward svc/{{ include "aria-system.fullname" . }}-mlflow 5000:5000 -n {{ .Release.Namespace }}
+
+  # Grafana
+  kubectl port-forward svc/{{ include "aria-system.fullname" . }}-grafana 3001:80 -n {{ .Release.Namespace }}
+{{- end }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  INITIAL SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. Initialize the database schema:
+     kubectl exec -it deploy/{{ include "aria-system.fullname" . }}-backend -n {{ .Release.Namespace }} \
+       -- python scripts/init_db.py
+
+  2. Run TimescaleDB migration:
+     kubectl exec -it deploy/{{ include "aria-system.fullname" . }}-backend -n {{ .Release.Namespace }} \
+       -- psql $DATABASE_URL -f scripts/migrate_v2_timescaledb.sql
+
+  3. Ingest RAG knowledge base:
+     kubectl exec -it deploy/{{ include "aria-system.fullname" . }}-backend -n {{ .Release.Namespace }} \
+       -- python rag/ingest/ingest_documents.py --docs-dir rag/knowledge_base/
+
+  4. Train anomaly detection model:
+     kubectl create job aria-train --image=ghcr.io/andre-luna/aria-backend:{{ .Chart.AppVersion }} \
+       -- python ml/training/train_with_mlflow.py
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  MONITORING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Check deployment status:
+    kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+  View backend logs:
+    kubectl logs -f deploy/{{ include "aria-system.fullname" . }}-backend -n {{ .Release.Namespace }}
+
+  Check HPA status:
+    kubectl get hpa -n {{ .Release.Namespace }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  DOCUMENTATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  GitHub:  https://github.com/andre-luna/aria-system
+  ADRs:    https://github.com/andre-luna/aria-system/tree/main/docs/adr
+  Setup:   https://github.com/andre-luna/aria-system/blob/main/docs/guides/setup.md

@@ -1,31 +1,63 @@
 version: "3.9"
 
-# ARIA — Docker Compose V1
-# Starts: PostgreSQL, Backend (FastAPI), Frontend (React/Nginx), Simulator
-#
-# Usage:
-#   docker-compose up -d              # Start all services
-#   docker-compose logs -f backend    # Follow backend logs
-#   docker-compose down -v            # Stop and remove volumes
+# ARIA — Docker Compose V3
+# Starts: TimescaleDB, VectorDB (pgvector), Kafka, Zookeeper, Backend (FastAPI),
+#         Frontend (React/Nginx), Simulator, MLflow, Prometheus, Grafana, Airflow
 
-name: aria
+name: aria-v3
 
 networks:
   aria-net:
     driver: bridge
 
 volumes:
-  postgres-data:
+  timescaledb-data:
+    driver: local
+  vectordb-data:
+    driver: local
+  kafka-data:
+    driver: local
+  zookeeper-data:
     driver: local
   model-artifacts:
     driver: local
+  mlflow-data:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+
+x-airflow-common:
+  &airflow-common
+  image: apache/airflow:2.8.1-python3.11
+  environment:
+    - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+    - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://aria:aria_password@timescaledb:5432/aria_db
+    - AIRFLOW__CORE__FERNET_KEY=46BKJoQYlPPOexq0OhDZnIlOptIRw_yUKZ_A2_EaEw4=
+    - AIRFLOW__CORE__LOAD_EXAMPLES=False
+    - AIRFLOW__API__AUTH_BACKENDS=airflow.api.auth.backend.basic_auth
+    - DATABASE_URL=postgresql://aria:aria_password@timescaledb:5432/aria_db
+    - MLFLOW_TRACKING_URI=http://mlflow:5000
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - ./airflow/plugins:/opt/airflow/plugins
+    - ./data:/opt/airflow/data
+    - ./ml:/opt/airflow/ml
+    - model-artifacts:/opt/airflow/ml/models
+  networks:
+    - aria-net
+  depends_on:
+    timescaledb:
+      condition: service_healthy
 
 services:
 
-  # ── PostgreSQL ──────────────────────────────────────────────────────────────
-  postgres:
-    image: postgres:16-alpine
-    container_name: aria-postgres
+  # ── Data Layer ──────────────────────────────────────────────────────────────
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: aria-timescaledb
     restart: unless-stopped
     networks: [aria-net]
     environment:
@@ -33,8 +65,10 @@ services:
       POSTGRES_USER: aria
       POSTGRES_PASSWORD: aria_password
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - timescaledb-data:/var/lib/postgresql/data
       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./scripts/migrate_v2_timescaledb.sql:/docker-entrypoint-initdb.d/02_migrate.sql:ro
+      - ./scripts/migrate_v4_ops_copilot.sql:/docker-entrypoint-initdb.d/03_copilot.sql:ro
     ports:
       - "5432:5432"
     healthcheck:
@@ -44,7 +78,79 @@ services:
       retries: 5
       start_period: 20s
 
-  # ── Backend (FastAPI) ───────────────────────────────────────────────────────
+  vectordb:
+    image: ankane/pgvector:latest
+    container_name: aria-vectordb
+    restart: unless-stopped
+    networks: [aria-net]
+    environment:
+      POSTGRES_DB: aria_vector_db
+      POSTGRES_USER: aria
+      POSTGRES_PASSWORD: aria_password
+    volumes:
+      - vectordb-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aria -d aria_vector_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Event Streaming Layer ───────────────────────────────────────────────────
+  zookeeper:
+    image: bitnami/zookeeper:3.8
+    container_name: aria-zookeeper
+    restart: unless-stopped
+    networks: [aria-net]
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+    volumes:
+      - zookeeper-data:/bitnami/zookeeper
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: bitnami/kafka:3.4
+    container_name: aria-kafka
+    restart: unless-stopped
+    networks: [aria-net]
+    depends_on:
+      - zookeeper
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
+      - ALLOW_PLAINTEXT_LISTENER=yes
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,EXTERNAL://:29092
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+    volumes:
+      - kafka-data:/bitnami/kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+
+  # ── MLOps Layer ─────────────────────────────────────────────────────────────
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.10.0
+    container_name: aria-mlflow
+    restart: unless-stopped
+    networks: [aria-net]
+    ports:
+      - "5000:5000"
+    environment:
+      - MLFLOW_BACKEND_STORE_URI=postgresql://aria:aria_password@timescaledb:5432/aria_db
+      - MLFLOW_DEFAULT_ARTIFACT_ROOT=/mlflow/artifacts
+    volumes:
+      - mlflow-data:/mlflow/artifacts
+    command: mlflow server --backend-store-uri postgresql://aria:aria_password@timescaledb:5432/aria_db --default-artifact-root /mlflow/artifacts --host 0.0.0.0
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+
+  # ── Application Layer ───────────────────────────────────────────────────────
   backend:
     build:
       context: .
@@ -53,21 +159,30 @@ services:
     restart: unless-stopped
     networks: [aria-net]
     depends_on:
-      postgres:
+      timescaledb:
         condition: service_healthy
+      vectordb:
+        condition: service_healthy
+      kafka:
+        condition: service_started
     environment:
-      DATABASE_URL: postgresql://aria:aria_password@postgres:5432/aria_db
+      DATABASE_URL: postgresql://aria:aria_password@timescaledb:5432/aria_db
+      VECTOR_DB_URL: postgresql://aria:aria_password@vectordb:5432/aria_vector_db
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       ENVIRONMENT: development
       DEBUG: "false"
       LOG_LEVEL: INFO
-      MODEL_PATH: /app/ml/models/isolation_forest_v1.pkl
-      SCALER_PATH: /app/ml/models/scaler_v1.pkl
+      MODEL_PATH: /app/ml/models/isolation_forest_v2.pkl
+      SCALER_PATH: /app/ml/models/scaler_v2.pkl
       FEATURE_CONFIG_PATH: /app/ml/models/feature_config.json
       ANOMALY_THRESHOLD: "0.5"
       HIGH_CONFIDENCE_THRESHOLD: "0.75"
       CORS_ORIGINS: '["http://localhost:3000", "http://localhost:5173", "http://frontend"]'
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:
       - model-artifacts:/app/ml/models
+      - ./rag/knowledge_base:/app/rag/knowledge_base
     ports:
       - "8000:8000"
     healthcheck:
@@ -77,7 +192,6 @@ services:
       retries: 3
       start_period: 30s
 
-  # ── Frontend (React + Nginx) ────────────────────────────────────────────────
   frontend:
     build:
       context: .
@@ -98,36 +212,77 @@ services:
       timeout: 5s
       retries: 3
 
-  # ── Model Trainer (one-shot) ────────────────────────────────────────────────
-  # Runs once to train the model and populate model-artifacts volume.
-  # Re-run with: docker-compose run --rm model-trainer
-  model-trainer:
-    build:
-      context: .
-      dockerfile: infra/docker/Dockerfile.backend
-    container_name: aria-model-trainer
+  # ── Observability Layer ─────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.45.0
+    container_name: aria-prometheus
+    restart: unless-stopped
     networks: [aria-net]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://aria:aria_password@postgres:5432/aria_db
+    ports:
+      - "9090:9090"
     volumes:
-      - model-artifacts:/app/ml/models
-      - ./data:/app/data
-      - ./ml:/app/ml
-    command: >
-      sh -c "pip install pandas scikit-learn numpy --quiet &&
-             python ml/training/train_anomaly_detector.py
-               --data-path data/processed/training_data.csv
-               --model-output ml/models/isolation_forest_v1.pkl
-               --scaler-output ml/models/scaler_v1.pkl
-               --metrics-output ml/evaluation/metrics_v1.json"
-    profiles: ["training"]  # Only runs when explicitly called
+      - ./infra/prometheus:/etc/prometheus
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+
+  grafana:
+    image: grafana/grafana:10.0.0
+    container_name: aria-grafana
+    restart: unless-stopped
+    networks: [aria-net]
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  # ── Orchestration Layer (Airflow) ───────────────────────────────────────────
+  airflow-init:
+    <<: *airflow-common
+    container_name: aria-airflow-init
+    command: version
+    environment:
+      <<: *airflow-common.environment
+      _AIRFLOW_DB_UPGRADE: 'true'
+      _AIRFLOW_WWW_USER_CREATE: 'true'
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: aria-airflow-webserver
+    command: webserver
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: aria-airflow-scheduler
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
 
   # ── Simulator (optional streaming) ─────────────────────────────────────────
-  # Streams synthetic sensor data to the backend API.
-  # Start with: docker-compose --profile simulator up simulator
   simulator:
     build:
       context: .
@@ -138,14 +293,16 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      kafka:
+        condition: service_started
     environment:
       API_URL: http://backend:8000
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     volumes:
       - ./data:/app/data
     command: >
-      sh -c "pip install requests numpy pandas --quiet &&
-             python data/simulator/chiller_simulator.py
-               --mode stream
+      sh -c "pip install requests numpy pandas kafka-python --quiet &&
+             python data/simulator/kafka_producer.py
                --api-url http://backend:8000
                --interval 5
                --fault-probability 0.02"

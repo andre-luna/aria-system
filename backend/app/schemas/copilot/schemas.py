@@ -304,7 +304,7 @@ class DecisionLogResponse(BaseModel):
     actor: Optional[str]
     previous_state: Optional[str]
     new_state: Optional[str]
-    metadata: Optional[Dict[str, Any]]
+    extra_metadata: Optional[Dict[str, Any]] = None  # renamed from 'metadata' to avoid SQLAlchemy conflict
     created_at: datetime
 
     class Config:

@@ -212,7 +212,7 @@ class DecisionLog(Base):
     actor = Column(String(100), nullable=True)
     previous_state = Column(String(50), nullable=True)
     new_state = Column(String(50), nullable=True)
-    metadata = Column(JSONB, nullable=True)
+    extra_metadata = Column(JSONB, nullable=True)  # renamed: "metadata" conflicts with SQLAlchemy Base.metadata
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
     # Relationships

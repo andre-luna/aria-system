@@ -396,6 +396,6 @@ class PlaybookEngine:
             actor=actor,
             previous_state=previous_state,
             new_state=new_state,
-            metadata=metadata,
+            extra_metadata=metadata,
         )
         self.db.add(log)

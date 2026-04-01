@@ -42,11 +42,20 @@ const PERIOD_LABELS: Record<string, string> = {
   week: 'Last 7 Days',
 };
 
+
+interface FeedbackStats {
+  total: number;
+  accepted: number;
+  rejected: number;
+  modified: number;
+  acceptance_rate: number;
+}
+
 const ExecutiveDashboard: React.FC = () => {
   const [period, setPeriod] = useState<'shift' | 'day' | 'week'>('shift');
   const [data, setData] = useState<ExecutiveSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [feedbackStats, setFeedbackStats] = useState<any>(null);
+  const [feedbackStats, setFeedbackStats] = useState<FeedbackStats | null>(null);
 
   const fetchSummary = async (p: string) => {
     setLoading(true);

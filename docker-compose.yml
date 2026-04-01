@@ -68,6 +68,7 @@ services:
       - timescaledb-data:/var/lib/postgresql/data
       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
       - ./scripts/migrate_v2_timescaledb.sql:/docker-entrypoint-initdb.d/02_migrate.sql:ro
+      - ./scripts/migrate_v4_ops_copilot.sql:/docker-entrypoint-initdb.d/03_copilot.sql:ro
     ports:
       - "5432:5432"
     healthcheck:

@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS decision_logs (
     actor               VARCHAR(100),           -- User or system component
     previous_state      VARCHAR(50),
     new_state           VARCHAR(50),
-    metadata            JSONB,
+    extra_metadata      JSONB,             -- renamed from 'metadata' (conflicts with SQLAlchemy Base.metadata)
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

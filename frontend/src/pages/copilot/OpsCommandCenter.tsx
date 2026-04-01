@@ -147,8 +147,8 @@ const OpsCommandCenter: React.FC = () => {
       setData(json);
       setLastUpdated(new Date());
       setError(null);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setLoading(false);
     }

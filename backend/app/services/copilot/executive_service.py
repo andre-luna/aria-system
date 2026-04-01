@@ -267,7 +267,7 @@ class FeedbackService:
             actor=feedback_data.operator_id or "operator",
             previous_state="pending",
             new_state=feedback_data.decision,
-            metadata={
+            extra_metadata={
                 "recommendation_id": str(feedback_data.recommendation_id),
                 "usefulness_rating": feedback_data.usefulness_rating,
             },
@@ -359,7 +359,7 @@ class AuditService:
                 actor=log.actor,
                 previous_state=log.previous_state,
                 new_state=log.new_state,
-                metadata=log.metadata,
+                extra_metadata=log.extra_metadata,
                 created_at=log.created_at,
             )
             for log in logs
@@ -380,7 +380,7 @@ class AuditService:
                 actor=log.actor,
                 previous_state=log.previous_state,
                 new_state=log.new_state,
-                metadata=log.metadata,
+                extra_metadata=log.extra_metadata,
                 created_at=log.created_at,
             )
             for log in logs
@@ -402,7 +402,7 @@ class AuditService:
             actor=actor,
             previous_state=event.status,
             new_state=new_status,
-            metadata={"notes": notes} if notes else None,
+            extra_metadata={"notes": notes} if notes else None,
         )
         self.db.add(log)
         self.db.flush()

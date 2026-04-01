@@ -14,6 +14,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.endpoints import router as v1_router
+from app.api.v1.endpoints_v3 import router as v3_router
+from app.api.v1.endpoints_v4 import router as v4_router
 from app.core.config import get_settings
 from app.core.database import check_db_connection
 from app.core.logging import get_logger
@@ -162,6 +164,16 @@ def root():
 
 app.include_router(
     v1_router,
+    prefix=settings.api_v1_prefix,
+)
+
+# V3 — RAG Copilot + Kafka endpoints
+# Note: endpoints_v3 already has prefix='/api/v1' built-in (legacy), included at root
+app.include_router(v3_router)
+
+# V4 — Ops Copilot decision-support layer
+app.include_router(
+    v4_router,
     prefix=settings.api_v1_prefix,
 )
 

@@ -175,6 +175,50 @@ Detailed Architecture Decision Records (ADRs) are available in the `docs/adr/` d
 - [ADR-008: Kubernetes & Helm Deployment Strategy](docs/adr/adr-008-kubernetes-helm-strategy.md)
 - [ADR-009: V4 ARIA Ops Copilot](docs/adr/adr-009-v4-ops-copilot.md)
 
+
+---
+
+## ✅ Implementation Status (as of April 2026)
+
+This section documents what is currently working end-to-end, validated against the real API.
+
+### Backend — FastAPI (`/docs`)
+
+| Endpoint | Status | Description |
+|---|---|---|
+| `GET /health` | ✅ Working | DB connectivity + model load status |
+| `POST /api/v1/ingest` | ✅ Working | Ingest sensor reading + anomaly detection |
+| `GET /api/v1/dashboard` | ✅ Working | All chillers aggregated summary |
+| `POST /api/v1/copilot/query` | ✅ Working | RAG-powered Q&A (V3) |
+| `POST /api/v1/copilot/events/analyze` | ✅ Working | Trigger full V4 Copilot pipeline |
+| `GET /api/v1/copilot/events` | ✅ Working | Prioritized event queue |
+| `GET /api/v1/copilot/events/{id}` | ✅ Working | Full event detail + recommendations |
+| `PATCH /api/v1/copilot/events/{id}/status` | ✅ Working | Event status update |
+| `POST /api/v1/copilot/recommendations/{id}/feedback` | ✅ Working | Human feedback loop |
+| `GET /api/v1/copilot/summary` | ✅ Working | Executive summary |
+| `GET /api/v1/copilot/playbooks` | ✅ Working | Available playbooks list |
+| `POST /api/v1/copilot/playbooks/execute` | ✅ Working | Start playbook execution |
+
+### Key Fixes Applied (v4-backend-frontend-validation)
+
+- **`DecisionLog.metadata` → `extra_metadata`** — Column named `metadata` conflicted with `SQLAlchemy Base.metadata`, causing silent ORM failures. Renamed in model, migration SQL, all services, and Pydantic schema.
+- **`endpoints_v4` + `endpoints_v3` registered in `main.py`** — The V4 Ops Copilot router and V3 RAG/Kafka router were defined but never mounted on the application. Added `include_router` calls for both.
+- **`react-router-dom` added to frontend** — `OpsCommandCenter` and `EventDetail` use `useNavigate`/`useParams` but the dependency was missing from `package.json`. Added `react-router-dom ^6.24.0`.
+- **`App.tsx` rewritten with full routing** — Was a stub rendering only `Dashboard`. Now uses `BrowserRouter` + `Routes` with paths for `/copilot`, `/copilot/events/:eventId`, and `/copilot/executive`.
+- **`services/api.ts` extended with V4 endpoints** — All Copilot endpoints now have a typed client method under `ariaApi.copilot.*`.
+- **`types/api.ts` extended with V4 types** — Added `EventQueueResponse`, `EventDetailResponse`, `Recommendation`, `PlaybookDetailResponse`, `FeedbackSummary`, `ExecutiveSummaryResponse`, etc.
+- **`useState<any>` → typed** in `ExecutiveDashboard.tsx` — `feedbackStats` typed as `FeedbackStats` interface.
+- **`catch (e: any)` → `catch (err: unknown)`** in `OpsCommandCenter.tsx` — Strict-mode compatible error handling.
+
+### Frontend Routes
+
+| Route | Component | Status |
+|---|---|---|
+| `/` | `DashboardV3` (V1–V3 tabs) | ✅ Working |
+| `/copilot` | `OpsCommandCenter` | ✅ Working |
+| `/copilot/events/:eventId` | `EventDetail` | ✅ Working |
+| `/copilot/executive` | `ExecutiveDashboard` | ✅ Working |
+
 ---
 
 ## 👨‍💻 Author

@@ -153,7 +153,7 @@ async def analyze_event(
             actor="copilot_v4",
             previous_state="open",
             new_state="open",
-            metadata={
+            extra_metadata={
                 "priority_score": priority.priority_score,
                 "handling_tier": priority.handling_tier,
                 "top_hypothesis": causal.top_hypothesis.fault_type,

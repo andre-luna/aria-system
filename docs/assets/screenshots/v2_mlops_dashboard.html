@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0f172a; font-family: 'Segoe UI', sans-serif; color: #e2e8f0; width: 1280px; height: 720px; overflow: hidden; }
+  .header { background: #1e293b; border-bottom: 1px solid #334155; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 32px; height: 32px; background: linear-gradient(135deg, #3b82f6, #06b6d4); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+  .content { padding: 20px 24px; }
+  .section-title { font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+  .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 10px; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 12px; text-align: left; border-bottom: 1px solid #334155; }
+  td { font-size: 11px; padding: 10px 12px; border-bottom: 1px solid #1e293b; }
+  tr:hover td { background: #0f172a; }
+  .run-name { font-family: monospace; color: #60a5fa; }
+  .metric-good { color: #4ade80; font-weight: 600; }
+  .metric-ok { color: #fbbf24; font-weight: 600; }
+  .metric-bad { color: #f87171; font-weight: 600; }
+  .tag { font-size: 9px; padding: 2px 7px; border-radius: 9999px; }
+  .tag-prod { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+  .tag-staging { background: #172554; color: #60a5fa; border: 1px solid #1e40af; }
+  .tag-archived { background: #1c1917; color: #78716c; border: 1px solid #44403c; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+  .metric-box { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; }
+  .metric-label { font-size: 9px; color: #475569; text-transform: uppercase; }
+  .metric-value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .drift-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #1e293b; }
+  .drift-name { font-size: 11px; color: #94a3b8; }
+  .drift-bar { width: 100px; height: 6px; background: #1e293b; border-radius: 9999px; overflow: hidden; display: inline-block; margin: 0 8px; }
+  .drift-fill { height: 100%; border-radius: 9999px; }
+  .drift-val { font-size: 10px; font-weight: 600; width: 40px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">A</div>
+  <div>
+    <div style="font-size: 15px; font-weight: 700;">ARIA MLOps</div>
+    <div style="font-size: 10px; color: #475569;">Experiment Tracking & Drift Monitoring — V2</div>
+  </div>
+  <div style="margin-left: auto; display: flex; gap: 8px;">
+    <span style="font-size: 10px; padding: 4px 10px; border-radius: 6px; background: #052e16; color: #4ade80; border: 1px solid #166534;">● MLflow Connected</span>
+    <span style="font-size: 10px; padding: 4px 10px; border-radius: 6px; background: #172554; color: #60a5fa; border: 1px solid #1e40af;">Airflow DAGs: 2 Active</span>
+  </div>
+</div>
+<div class="content">
+  <div class="grid-2">
+    <div class="card">
+      <div class="section-title">MLflow Experiment Runs — Anomaly Detector</div>
+      <table>
+        <tr>
+          <th>Run Name</th>
+          <th>F1 Score</th>
+          <th>Precision</th>
+          <th>Recall</th>
+          <th>Status</th>
+        </tr>
+        <tr>
+          <td><span class="run-name">iso_forest_v1.3.0</span></td>
+          <td class="metric-good">0.941</td>
+          <td class="metric-good">0.952</td>
+          <td class="metric-good">0.931</td>
+          <td><span class="tag tag-prod">Production</span></td>
+        </tr>
+        <tr>
+          <td><span class="run-name">iso_forest_v1.2.1</span></td>
+          <td class="metric-ok">0.918</td>
+          <td class="metric-ok">0.924</td>
+          <td class="metric-ok">0.912</td>
+          <td><span class="tag tag-staging">Staging</span></td>
+        </tr>
+        <tr>
+          <td><span class="run-name">iso_forest_v1.2.0</span></td>
+          <td class="metric-ok">0.903</td>
+          <td class="metric-ok">0.911</td>
+          <td class="metric-bad">0.895</td>
+          <td><span class="tag tag-archived">Archived</span></td>
+        </tr>
+        <tr>
+          <td><span class="run-name">iso_forest_v1.1.0</span></td>
+          <td class="metric-bad">0.871</td>
+          <td class="metric-bad">0.882</td>
+          <td class="metric-bad">0.861</td>
+          <td><span class="tag tag-archived">Archived</span></td>
+        </tr>
+      </table>
+      <div style="margin-top: 12px; padding: 10px; background: #0f172a; border-radius: 6px; border: 1px solid #1e293b;">
+        <div style="font-size: 9px; color: #475569; margin-bottom: 6px; text-transform: uppercase;">Airflow DAG Status</div>
+        <div style="display: flex; gap: 16px;">
+          <div>
+            <div style="font-size: 10px; color: #94a3b8;">aria_data_quality_pipeline</div>
+            <div style="font-size: 9px; color: #4ade80;">● Running every 30min</div>
+          </div>
+          <div>
+            <div style="font-size: 10px; color: #94a3b8;">aria_retraining_pipeline</div>
+            <div style="font-size: 9px; color: #60a5fa;">● Scheduled 02:00 UTC</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title">Data Drift Monitor (KS Test + PSI)</div>
+      <div class="metrics-grid">
+        <div class="metric-box"><div class="metric-label">Overall Drift Score</div><div class="metric-value" style="color: #fbbf24;">0.23</div></div>
+        <div class="metric-box"><div class="metric-label">Features Drifted</div><div class="metric-value" style="color: #fb923c;">3 / 14</div></div>
+        <div class="metric-box"><div class="metric-label">Retrain Threshold</div><div class="metric-value" style="color: #64748b;">0.25</div></div>
+        <div class="metric-box"><div class="metric-label">Last Retrain</div><div class="metric-value" style="color: #4ade80; font-size: 16px;">2h ago</div></div>
+      </div>
+      <div>
+        <div class="drift-item">
+          <span class="drift-name">suction_pressure</span>
+          <div style="display: flex; align-items: center;">
+            <div class="drift-bar"><div class="drift-fill" style="width: 78%; background: #f97316;"></div></div>
+            <span class="drift-val" style="color: #f97316;">0.78</span>
+          </div>
+        </div>
+        <div class="drift-item">
+          <span class="drift-name">compression_ratio</span>
+          <div style="display: flex; align-items: center;">
+            <div class="drift-bar"><div class="drift-fill" style="width: 65%; background: #fbbf24;"></div></div>
+            <span class="drift-val" style="color: #fbbf24;">0.65</span>
+          </div>
+        </div>
+        <div class="drift-item">
+          <span class="drift-name">discharge_temp</span>
+          <div style="display: flex; align-items: center;">
+            <div class="drift-bar"><div class="drift-fill" style="width: 42%; background: #fbbf24;"></div></div>
+            <span class="drift-val" style="color: #fbbf24;">0.42</span>
+          </div>
+        </div>
+        <div class="drift-item">
+          <span class="drift-name">motor_current</span>
+          <div style="display: flex; align-items: center;">
+            <div class="drift-bar"><div class="drift-fill" style="width: 18%; background: #4ade80;"></div></div>
+            <span class="drift-val" style="color: #4ade80;">0.18</span>
+          </div>
+        </div>
+        <div class="drift-item">
+          <span class="drift-name">superheat</span>
+          <div style="display: flex; align-items: center;">
+            <div class="drift-bar"><div class="drift-fill" style="width: 12%; background: #4ade80;"></div></div>
+            <span class="drift-val" style="color: #4ade80;">0.12</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

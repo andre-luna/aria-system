@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0f172a; font-family: 'Segoe UI', sans-serif; color: #e2e8f0; width: 1280px; height: 720px; overflow: hidden; }
+  .header { background: #1e293b; border-bottom: 1px solid #334155; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 32px; height: 32px; background: linear-gradient(135deg, #3b82f6, #06b6d4); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+  .title { font-size: 16px; font-weight: 700; }
+  .subtitle { font-size: 11px; color: #64748b; }
+  .badge { padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: 600; }
+  .badge-green { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+  .badge-red { background: #450a0a; color: #f87171; border: 1px solid #991b1b; }
+  .badge-yellow { background: #422006; color: #fbbf24; border: 1px solid #92400e; }
+  .content { padding: 20px 24px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
+  .card-label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+  .card-value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+  .card-sub { font-size: 10px; color: #64748b; margin-top: 4px; }
+  .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  .chart-area { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; height: 320px; }
+  .chart-title { font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 12px; }
+  svg { width: 100%; height: 260px; }
+  .anomaly-list { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
+  .anomaly-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #1e293b; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-red { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+  .dot-yellow { background: #f59e0b; }
+  .dot-green { background: #22c55e; }
+  .item-name { font-size: 12px; font-weight: 600; }
+  .item-sub { font-size: 10px; color: #64748b; }
+  .item-score { font-size: 11px; font-weight: 700; margin-left: auto; }
+  .score-red { color: #ef4444; }
+  .score-yellow { color: #f59e0b; }
+  .score-green { color: #22c55e; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">A</div>
+  <div>
+    <div class="title">ARIA Platform</div>
+    <div class="subtitle">Anomaly Detection Dashboard — V1</div>
+  </div>
+  <div style="margin-left: auto; display: flex; gap: 8px; align-items: center;">
+    <span class="badge badge-green">● 4 Chillers Online</span>
+    <span class="badge badge-red">⚠ 1 Critical</span>
+    <span style="font-size: 11px; color: #475569;">Updated 14:32:01</span>
+  </div>
+</div>
+<div class="content">
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-label">Anomaly Score (avg)</div>
+      <div class="card-value" style="color: #f87171;">0.847</div>
+      <div class="card-sub">↑ +0.12 vs last hour</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Active Anomalies</div>
+      <div class="card-value" style="color: #fb923c;">3</div>
+      <div class="card-sub">1 critical, 2 warning</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Inference Latency</div>
+      <div class="card-value" style="color: #34d399;">38ms</div>
+      <div class="card-sub">p95: 47ms</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Model Precision</div>
+      <div class="card-value" style="color: #60a5fa;">94.2%</div>
+      <div class="card-sub">F1: 0.91 | Recall: 0.89</div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="chart-area">
+      <div class="chart-title">CHILLER-01 — Suction Pressure (bar) + Anomaly Score</div>
+      <svg viewBox="0 0 800 240" xmlns="http://www.w3.org/2000/svg">
+        <!-- Grid lines -->
+        <line x1="0" y1="60" x2="800" y2="60" stroke="#1e293b" stroke-width="1"/>
+        <line x1="0" y1="120" x2="800" y2="120" stroke="#1e293b" stroke-width="1"/>
+        <line x1="0" y1="180" x2="800" y2="180" stroke="#1e293b" stroke-width="1"/>
+        <!-- Normal zone -->
+        <rect x="0" y="80" width="800" height="80" fill="#052e16" opacity="0.3"/>
+        <!-- Sensor line -->
+        <polyline points="0,130 80,125 160,120 240,118 320,115 400,110 480,95 560,70 640,55 720,45 800,40"
+          fill="none" stroke="#3b82f6" stroke-width="2.5"/>
+        <!-- Anomaly score line -->
+        <polyline points="0,200 80,195 160,190 240,188 320,185 400,175 480,150 560,110 640,80 720,60 800,50"
+          fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="6,3"/>
+        <!-- Anomaly markers -->
+        <circle cx="640" cy="55" r="6" fill="#ef4444" opacity="0.8"/>
+        <circle cx="720" cy="45" r="6" fill="#ef4444" opacity="0.8"/>
+        <circle cx="800" cy="40" r="6" fill="#ef4444" opacity="0.8"/>
+        <!-- Labels -->
+        <text x="10" y="135" fill="#475569" font-size="10">Normal Range</text>
+        <text x="650" y="45" fill="#ef4444" font-size="10" font-weight="bold">ANOMALY</text>
+        <!-- Legend -->
+        <line x1="10" y1="230" x2="40" y2="230" stroke="#3b82f6" stroke-width="2.5"/>
+        <text x="45" y="234" fill="#94a3b8" font-size="10">Suction Pressure</text>
+        <line x1="160" y1="230" x2="190" y2="230" stroke="#ef4444" stroke-width="2" stroke-dasharray="6,3"/>
+        <text x="195" y="234" fill="#94a3b8" font-size="10">Anomaly Score</text>
+      </svg>
+    </div>
+    <div class="anomaly-list">
+      <div class="chart-title">Active Events</div>
+      <div class="anomaly-item">
+        <div class="dot dot-red"></div>
+        <div>
+          <div class="item-name">CHILLER-01</div>
+          <div class="item-sub">Refrigerant Leak — Low Suction Pressure</div>
+        </div>
+        <div class="item-score score-red">0.94</div>
+      </div>
+      <div class="anomaly-item">
+        <div class="dot dot-yellow"></div>
+        <div>
+          <div class="item-name">CHILLER-03</div>
+          <div class="item-sub">Condenser Fouling — High Discharge Pressure</div>
+        </div>
+        <div class="item-score score-yellow">0.71</div>
+      </div>
+      <div class="anomaly-item">
+        <div class="dot dot-yellow"></div>
+        <div>
+          <div class="item-name">CHILLER-04</div>
+          <div class="item-sub">Bearing Wear — Vibration Signature</div>
+        </div>
+        <div class="item-score score-yellow">0.63</div>
+      </div>
+      <div class="anomaly-item">
+        <div class="dot dot-green"></div>
+        <div>
+          <div class="item-name">CHILLER-02</div>
+          <div class="item-sub">Normal Operation</div>
+        </div>
+        <div class="item-score score-green">0.08</div>
+      </div>
+      <div style="margin-top: 16px; padding: 10px; background: #0f172a; border-radius: 6px; border: 1px solid #1e293b;">
+        <div style="font-size: 10px; color: #64748b; margin-bottom: 4px;">MODEL INFO</div>
+        <div style="font-size: 11px; color: #94a3b8;">Isolation Forest v1.2.0</div>
+        <div style="font-size: 10px; color: #475569;">Trained on 30d | 14 features</div>
+        <div style="font-size: 10px; color: #475569;">Last retrain: 2h ago</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

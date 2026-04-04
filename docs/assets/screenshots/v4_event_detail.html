@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #020617; font-family: 'Segoe UI', sans-serif; color: #e2e8f0; width: 1280px; height: 720px; overflow: hidden; }
+  .header { background: rgba(15,23,42,0.9); border-bottom: 1px solid #1e293b; padding: 10px 24px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 28px; height: 28px; background: linear-gradient(135deg, #3b82f6, #06b6d4); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; }
+  .content { padding: 16px 24px; display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; height: calc(720px - 52px); }
+  .left { display: flex; flex-direction: column; gap: 12px; }
+  .right { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .score-card { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; }
+  .score-label { font-size: 9px; color: #475569; text-transform: uppercase; }
+  .score-value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .score-bar { margin-top: 6px; height: 3px; background: #1e293b; border-radius: 9999px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 9999px; }
+  .hypothesis-box { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.3); border-radius: 8px; padding: 12px; }
+  .hyp-label { font-size: 9px; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-bottom: 4px; }
+  .hyp-value { font-size: 13px; font-weight: 600; color: white; }
+  .context-box { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; flex: 1; overflow: hidden; }
+  .box-label { font-size: 9px; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-bottom: 8px; }
+  .context-text { font-family: monospace; font-size: 9px; color: #64748b; line-height: 1.6; }
+  .context-text span { color: #94a3b8; }
+  .rec-card { border-radius: 8px; padding: 12px; border: 1px solid; }
+  .rec-immediate { background: rgba(127,29,29,0.2); border-color: rgba(239,68,68,0.4); }
+  .rec-investigate { background: rgba(66,32,6,0.2); border-color: rgba(245,158,11,0.4); }
+  .rec-mitigate { background: rgba(23,37,84,0.2); border-color: rgba(59,130,246,0.4); }
+  .rec-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .rec-type { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 4px; border: 1px solid; text-transform: uppercase; letter-spacing: 0.05em; }
+  .type-immediate { color: #f87171; background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); }
+  .type-investigate { color: #fbbf24; background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.5); }
+  .type-mitigate { color: #60a5fa; background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.5); }
+  .rec-action { font-size: 12px; font-weight: 600; color: white; margin-bottom: 4px; }
+  .rec-rationale { font-size: 10px; color: #64748b; margin-bottom: 8px; }
+  .rec-source { font-size: 9px; color: #3b82f6; background: rgba(59,130,246,0.1); padding: 4px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
+  .rec-risk { font-size: 9px; color: #f87171; background: rgba(239,68,68,0.1); padding: 4px 8px; border-radius: 4px; }
+  .feedback-row { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.05); }
+  .fb-btn { flex: 1; font-size: 9px; padding: 5px; border-radius: 4px; border: 1px solid; font-weight: 600; text-align: center; }
+  .fb-accept { background: rgba(21,128,61,0.2); border-color: rgba(34,197,94,0.5); color: #4ade80; }
+  .fb-modify { background: #0f172a; border-color: #1e293b; color: #64748b; }
+  .fb-reject { background: rgba(127,29,29,0.2); border-color: rgba(239,68,68,0.4); color: #f87171; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">A</div>
+  <span style="font-size: 11px; color: #475569;">←</span>
+  <span style="font-size: 11px; color: #64748b;">Back</span>
+  <div style="width: 1px; height: 14px; background: #1e293b; margin: 0 4px;"></div>
+  <span style="font-family: monospace; font-weight: 700; font-size: 14px;">CHILLER-01</span>
+  <span style="color: #475569; font-size: 12px;">—</span>
+  <span style="font-size: 12px; color: #94a3b8;">Refrigerant Leak</span>
+  <div style="margin-left: auto;">
+    <button style="font-size: 10px; padding: 5px 14px; border-radius: 6px; background: #1d4ed8; border: 1px solid #3b82f6; color: white; font-weight: 600;">⚡ Run AI Analysis</button>
+  </div>
+</div>
+<div class="content">
+  <div class="left">
+    <div class="scores">
+      <div class="score-card"><div class="score-label">Priority</div><div class="score-value" style="color: #60a5fa;">94%</div><div class="score-bar"><div class="score-fill" style="width: 94%; background: #3b82f6;"></div></div></div>
+      <div class="score-card"><div class="score-label">Urgency</div><div class="score-value" style="color: #fb923c;">91%</div><div class="score-bar"><div class="score-fill" style="width: 91%; background: #f97316;"></div></div></div>
+      <div class="score-card"><div class="score-label">Impact</div><div class="score-value" style="color: #a78bfa;">87%</div><div class="score-bar"><div class="score-fill" style="width: 87%; background: #8b5cf6;"></div></div></div>
+      <div class="score-card"><div class="score-label">Confidence</div><div class="score-value" style="color: #34d399;">89%</div><div class="score-bar"><div class="score-fill" style="width: 89%; background: #10b981;"></div></div></div>
+    </div>
+    <div class="hypothesis-box">
+      <div class="hyp-label">Top Hypothesis</div>
+      <div class="hyp-value">Refrigerant Leak — Low Suction Pressure</div>
+    </div>
+    <div class="context-box">
+      <div class="box-label">Operational Context</div>
+      <div class="context-text">
+        <span>CHILLER-01</span> | Site: Plant-A | NH3 System<br>
+        Suction Pressure: <span>1.2 bar</span> (normal: 2.1-2.8 bar)<br>
+        Discharge Pressure: <span>14.8 bar</span> (normal: 12-14 bar)<br>
+        Compression Ratio: <span>12.3</span> (normal: 4.5-6.5)<br>
+        Suction Temp: <span>-18.4°C</span> | Discharge Temp: <span>+94.2°C</span><br>
+        Motor Current: <span>48.2 A</span> (↑ 22% above baseline)<br>
+        Superheat: <span>28.4°C</span> (normal: 5-10°C)<br><br>
+        <span>HISTORICAL:</span> 3 similar events in 90d<br>
+        <span>FORECAST:</span> TTF estimate: 4.2 hours<br>
+        <span>RAG SOURCE:</span> NH3 Ops Manual §4.2 — Leak Indicators
+      </div>
+    </div>
+  </div>
+  <div class="right">
+    <div style="font-size: 11px; font-weight: 600; color: #94a3b8;">AI Recommendations (3)</div>
+    <div class="rec-card rec-immediate">
+      <div class="rec-header">
+        <span class="rec-type type-immediate">IMMEDIATE</span>
+        <span style="font-size: 9px; color: #64748b;">Confidence: 94%</span>
+      </div>
+      <div class="rec-action">Initiate emergency NH3 leak inspection protocol on CHILLER-01</div>
+      <div class="rec-rationale">Suction pressure dropped 43% below baseline (1.2 bar vs 2.1 bar normal). Compression ratio of 12.3 is 2.7x above normal range, indicating severe refrigerant loss.</div>
+      <div class="rec-source">📄 Source: NH3 Ops Manual §4.2 — Leak Indicators (relevance: 0.94)</div>
+      <div class="rec-risk">Risk if ignored: Uncontrolled NH3 release. Estimated downtime: 8-24h. Safety hazard to personnel.</div>
+      <div class="feedback-row">
+        <div class="fb-btn fb-accept">✓ Accept</div>
+        <div class="fb-btn fb-modify">✎ Modify</div>
+        <div class="fb-btn fb-reject">✗ Reject</div>
+      </div>
+    </div>
+    <div class="rec-card rec-investigate">
+      <div class="rec-header">
+        <span class="rec-type type-investigate">INVESTIGATE</span>
+        <span style="font-size: 9px; color: #64748b;">Confidence: 81%</span>
+      </div>
+      <div class="rec-action">Inspect expansion valve and liquid line sight glass for NH3 level</div>
+      <div class="rec-rationale">High superheat (28.4°C vs 5-10°C normal) combined with low suction pressure suggests liquid refrigerant starvation at evaporator inlet.</div>
+      <div class="rec-source">📄 Source: IIAR 2 Standard §6.3 — Expansion Device Diagnostics (relevance: 0.87)</div>
+      <div class="feedback-row">
+        <div class="fb-btn fb-accept">✓ Accept</div>
+        <div class="fb-btn fb-modify">✎ Modify</div>
+        <div class="fb-btn fb-reject">✗ Reject</div>
+      </div>
+    </div>
+    <div class="rec-card rec-mitigate">
+      <div class="rec-header">
+        <span class="rec-type type-mitigate">MITIGATE</span>
+        <span style="font-size: 9px; color: #64748b;">Confidence: 76%</span>
+      </div>
+      <div class="rec-action">Reduce compressor load to 60% and activate standby CHILLER-02</div>
+      <div class="rec-rationale">Motor current at 48.2A (22% above baseline) indicates compressor overload. Load reduction will prevent motor burnout while investigation proceeds.</div>
+      <div class="feedback-row">
+        <div class="fb-btn fb-accept">✓ Accept</div>
+        <div class="fb-btn fb-modify">✎ Modify</div>
+        <div class="fb-btn fb-reject">✗ Reject</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
